@@ -341,6 +341,13 @@ tbody tr.row-hidden-month{opacity:.58; background:rgba(244,63,94,.04)}
 .outstanding-empty{padding:22px 10px;text-align:center;color:var(--muted)}
 @media(max-width:840px){.outstanding-filter-row{grid-template-columns:1fr}}
 
+
+/* V20.14 reviewer and LINE notification centers */
+.notify-recipient-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin:8px 0}
+.notify-recipient-item{display:flex;align-items:flex-start;gap:9px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--surface-2);cursor:pointer;font-size:12px;overflow-wrap:anywhere}
+.notify-recipient-item input{width:17px;height:17px;flex:none;cursor:pointer}
+.notify-recipient-item:has(input:checked){border-color:#15a777;background:rgba(22,163,117,.07)}
+.notify-recipient-empty{grid-column:1/-1;padding:12px;border:1px dashed var(--line-2);border-radius:10px;font-size:12.5px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -405,6 +412,16 @@ tbody tr.row-hidden-month{opacity:.58; background:rgba(244,63,94,.04)}
       </button>
       <button class="nav-item" data-page="line" id="navLine" onclick="switchPage('line')">
         <span>💬 แจ้งเตือน LINE (เลือกอำเภอ/ไอดี)</span>
+      </button>
+      <button class="nav-item" data-page="reviewer-notify" id="navReviewerNotify" onclick="switchPage('reviewer-notify')">
+        <span>🧑‍💼 แจ้งนักวิชาการตรวจอนุมัติ / ให้คะแนน</span>
+        <span class="b-cnt" id="badgeReviewerNotify">0</span>
+      </button>
+      <button class="nav-item" data-page="custom-notify" id="navCustomNotify" onclick="switchPage('custom-notify')">
+        <span>✍️ เขียนข้อความแจ้งเตือนเอง</span>
+      </button>
+      <button class="nav-item" data-page="group-notify" id="navGroupNotify" onclick="switchPage('group-notify')">
+        <span>👥 ส่งแจ้งเตือนกลุ่ม LINE</span>
       </button>
 
       <div class="nav-label">เมนูหลัก 4 กลุ่มงาน (ส่งรายงาน)</div>
@@ -593,6 +610,105 @@ tbody tr.row-hidden-month{opacity:.58; background:rgba(244,63,94,.04)}
           </div>
           <div class="tbl-wrap" id="outstandingDistrictSummary"></div>
           <div id="outstandingDetailList" class="outstanding-detail-list"></div>
+        </div>
+      </section>
+
+      <!-- ============ V20.14: REVIEWER APPROVAL REMINDERS ============ -->
+      <section class="page" id="page-reviewer-notify">
+        <div class="card">
+          <div class="card-h">
+            <div>
+              <h3>🧑‍💼 แจ้งนักวิชาการตรวจอนุมัติและให้คะแนน</h3>
+              <p>สรุปรายงานที่อำเภอส่งแล้วและมีสถานะ “รอตรวจสอบ” แยก 4 กลุ่มงานและ 8 อำเภอ • ผู้อนุมัติเห็นเฉพาะกลุ่มของตน</p>
+            </div>
+            <button type="button" class="btn btn-sky btn-sm" onclick="pullStateFromGas(true)">🔄 ดึงงานล่าสุด</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0">
+            <div class="form-group" style="min-width:185px;margin:0"><label>เดือนที่ต้องการแจ้งเตือน</label>
+              <select class="inp" id="reviewerNotifyMonth" onchange="renderReviewerNotifyCenter()"></select>
+            </div>
+            <div class="form-group" style="min-width:260px;margin:0"><label>กลุ่มงานนักวิชาการ</label>
+              <select class="inp" id="reviewerNotifyGroup" onchange="onReviewerNotifyGroupChange()"></select>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="switchPage('approval')">✅ ไปตรวจอนุมัติ / ให้คะแนน</button>
+          </div>
+          <div class="note" style="margin:10px 0">รายการนี้ติดตามงาน <b>รอตรวจสอบ</b> เท่านั้น ไม่รวมงานที่ยังไม่ส่งอำเภอ • การส่ง LINE ต้องผูกผู้รับกลุ่มงานไว้ก่อน • ไม่มีการส่งอัตโนมัติหรือ Broadcast</div>
+          <div id="reviewerNotifyKpis" class="kpis"></div>
+          <div class="tbl-wrap" id="reviewerNotifyDistrictTable"></div>
+          <h4 style="margin:14px 0 8px">📋 ตัวอย่างข้อความถึงนักวิชาการ</h4>
+          <textarea class="inp" id="reviewerNotifyDraft" rows="8" style="width:100%;resize:vertical" readonly></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="copyNotificationDraft('reviewerNotifyDraft')">📋 คัดลอกข้อความ</button>
+          </div>
+          <div id="reviewerNotifyAdminPanel" style="margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:12px">
+            <h4 style="margin:0 0 6px">🎯 กำหนดผู้รับ LINE สำหรับกลุ่มงานนี้ (Admin)</h4>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:10px">เลือกจากผู้รับ U... หรือกลุ่ม LINE C... ที่บันทึกไว้ในเมนู LINE ของจังหวัด แล้วกดบันทึกเพื่อใช้ร่วมกันทุกเครื่อง</p>
+            <div id="reviewerNotifyRecipientPicker" class="notify-recipient-grid"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+              <button type="button" class="btn btn-sky btn-sm" id="reviewerNotifySaveBtn" onclick="saveReviewerNotificationTargets()">💾 บันทึกผู้รับของกลุ่มงานนี้</button>
+              <button type="button" class="btn btn-line btn-sm" id="reviewerNotifySendBtn" onclick="sendReviewerPendingNotification()">💬 ส่งแจ้งเตือนงานรอตรวจ</button>
+              <span id="reviewerNotifySendStatus" style="font-size:12px;color:var(--muted)" role="status"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ V20.14: CUSTOM NOTIFICATION ============ -->
+      <section class="page" id="page-custom-notify">
+        <div class="card">
+          <div class="card-h"><div>
+            <h3>✍️ เขียนข้อความแจ้งเตือนเอง</h3>
+            <p>พิมพ์ข้อความที่ต้องการ และเลือกผู้รับ LINE รายบุคคลหรือกลุ่มที่บันทึกไว้ • ส่งเฉพาะที่เลือกเท่านั้น</p>
+          </div></div>
+          <div class="form-group"><label>ข้อความแจ้งเตือน (สูงสุด 4,500 ตัวอักษร)</label>
+            <textarea class="inp" id="customNotifyMessage" rows="8" maxlength="4500" style="width:100%;resize:vertical" placeholder="🔔 [CDD Uthai Report] แจ้งเรื่อง..." oninput="updateCustomNotifyPreview()"></textarea>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
+            <label for="customNotifyTargetType" style="font-weight:700">ประเภทผู้รับ</label>
+            <select class="inp" id="customNotifyTargetType" style="max-width:220px" onchange="renderCustomNotifyRecipients()">
+              <option value="ALL">ทุกประเภท (U... และ C...)</option>
+              <option value="C">กลุ่ม LINE (C...) เท่านั้น</option>
+              <option value="U">รายบุคคล LINE (U...) เท่านั้น</option>
+            </select>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="clearNotificationSelection('custom')">ล้างรายการที่เลือก</button>
+          </div>
+          <div id="customNotifyRecipientPicker" class="notify-recipient-grid"></div>
+          <div id="customNotifyPreview" class="note" style="margin-top:10px"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="copyNotificationDraft('customNotifyMessage')">📋 คัดลอก</button>
+            <button type="button" class="btn btn-line btn-sm" id="customNotifySendBtn" onclick="sendCustomNotification()">📨 ยืนยันและส่ง LINE</button>
+          </div>
+          <div id="customNotifyStatus" class="note" style="margin-top:12px" role="status">ยังไม่ได้ส่งข้อความ</div>
+        </div>
+      </section>
+
+      <!-- ============ V20.14: LINE GROUP NOTIFICATION ============ -->
+      <section class="page" id="page-group-notify">
+        <div class="card">
+          <div class="card-h"><div>
+            <h3>👥 แจ้งเตือนในกลุ่ม LINE</h3>
+            <p>เลือกเฉพาะกลุ่ม LINE ที่ขึ้นต้นด้วย C... จากฐานข้อมูลกลาง สามารถส่งข้อความที่พิมพ์เองหรือใช้ข้อความเตือนนักวิชาการได้</p>
+          </div><button class="btn btn-ghost btn-sm" type="button" onclick="switchPage('line')">⚙️ เพิ่ม/แก้ไอดีกลุ่ม LINE</button></div>
+          <div class="note" style="margin-bottom:14px">บอท LINE OA ต้องเป็นสมาชิกในกลุ่มที่เลือก และต้องตั้งค่า LINE_TOKEN ใน Apps Script ไว้แล้ว • ไม่มีการส่ง Broadcast เมื่อไม่พบกลุ่ม</div>
+          <div id="groupNotifyRecipientPicker" class="notify-recipient-grid"></div>
+          <div style="margin:12px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+            <div class="form-group" style="margin:0;min-width:230px"><label>เติมข้อความแจ้งเตือนงานรอตรวจของกลุ่มงาน</label>
+              <select id="groupNotifyTemplateGroup" class="inp">
+                <option value="">— พิมพ์ข้อความเอง —</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-sky btn-sm" onclick="useReviewerPendingTemplateForGroups()">📋 นำรายการรอตรวจมาใช้</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="clearNotificationSelection('group')">ล้างรายการที่เลือก</button>
+          </div>
+          <div class="form-group"><label>ข้อความที่ส่งเข้ากลุ่ม (แก้ไขได้ก่อนส่ง)</label>
+            <textarea class="inp" id="groupNotifyMessage" rows="8" maxlength="4500" style="width:100%;resize:vertical" placeholder="🔔 [CDD Uthai Report] แจ้งเตือนกลุ่ม LINE..." oninput="updateGroupNotifyPreview()"></textarea>
+          </div>
+          <div id="groupNotifyPreview" class="note" style="margin-top:10px"></div>
+          <button type="button" class="btn btn-line btn-sm" id="groupNotifySendBtn" onclick="sendGroupNotification()" style="margin-top:12px">💬 ยืนยันและส่งเข้ากลุ่ม LINE</button>
+          <div id="groupNotifyStatus" class="note" style="margin-top:12px" role="status">ยังไม่ได้ส่งข้อความ</div>
+          <div style="margin-top:18px"><button type="button" class="btn btn-ghost btn-sm" onclick="loadNotificationHistory_()">🕘 ดูประวัติการส่ง LINE ล่าสุด</button>
+            <div id="notificationHistoryWrap" class="tbl-wrap" style="margin-top:10px"></div>
+          </div>
         </div>
       </section>
 
@@ -1258,7 +1374,7 @@ const LINE_REC_KEY = 'CDD_UTHAI_LINE_RECIPIENTS_V16';
 const GAS_CFG_KEY = 'CDD_UTHAI_GAS_CFG_V16';
 const SCHEDULE_CACHE_KEY = 'CDD_UTHAI_SCHEDULES_V17';
 const TICKER_CACHE_KEY = 'CDD_UTHAI_TICKER_V17';
-const CDD_RELEASE = 'V20'; // API family stays V20; frontend alerts V20.13.1, backend V20.13
+const CDD_RELEASE = 'V20'; // API family stays V20; frontend & backend notifications V20.14
 let checkedBackendInfo = null; // Keep the actual last confirmed health response; never fake capabilities.
 let checkedBackendUrl = '';
 let checkedBackendAt = 0;
@@ -1279,6 +1395,11 @@ let outstandingFilters = { district:'ALL', group:'ALL', type:'ALL' };
 let showPasswordsPlain = false;
 let db = {};
 let lineRecipients = [];
+let reviewerLineTargets = {G1:[],G2:[],G3:[],G4:[]};
+let notificationSelectedCustom = new Set();
+let notificationSelectedGroups = new Set();
+let notificationReviewerGroup = 'G1';
+let notificationBusy = false;
 let checkedLineRecipientIds = new Set();
 let lastLocalConfigSavedAt = 0;
 let gasConfig = {
@@ -2092,10 +2213,14 @@ async function sendToGoogleSheetDB(payload) {
   // GAS ContentService does not expose CORS response headers to GitHub Pages.
   // Authenticated, HMAC-signed JSONP returns the server result directly, instead
   // of opaque POST + cache polling that could appear to fail after a real write.
-  const confirmedActions=['upsertLineRecipient','deleteLineRecipient','saveScheduleEntry','deleteScheduleEntry','saveTickerConfig','returnReport','ackReturnNotice','manualScore','bulkManualScore','saveAccountsConfig','saveLineToken','checkStoredLineToken','saveLineConfig','sendLine','saveTopicsConfig','batchImport','resetAllRecords','submitReport'];
+  const confirmedActions=['upsertLineRecipient','deleteLineRecipient','saveScheduleEntry','deleteScheduleEntry','saveTickerConfig','returnReport','ackReturnNotice','manualScore','bulkManualScore','saveAccountsConfig','saveLineToken','checkStoredLineToken','saveLineConfig','sendLine','sendTargetedNotification','saveReviewerLineTargets','getNotificationHistory','saveTopicsConfig','batchImport','resetAllRecords','submitReport'];
   if (confirmedActions.includes(payload.action)) {
     const probe=await verifyBackendVersion(targetUrl);
     if(!probe.ok){updateBackendDiagnostic('❌ '+probe.error);return {ok:false,error:probe.error};}
+    if(['sendTargetedNotification','saveReviewerLineTargets','getNotificationHistory'].includes(payload.action) &&
+       !(Array.isArray(probe.features) && probe.features.includes('targetedLinePush'))) {
+      return {ok:false,error:'ฟังก์ชันศูนย์แจ้งเตือนต้องใช้ Apps Script V20.14 — โปรดอัปเดต Deployment เดิมให้ /exec?action=health แสดง targetedLinePush ก่อน'};
+    }
     const requestId='cdd'+(window.crypto?.randomUUID?.() || String(Date.now())+'-'+Math.random().toString(36).slice(2));
     const write={...payload,requestId};
     // Prefer POST (not GET) for writes. Only POST contains passwords; the GET confirmation
@@ -2252,7 +2377,7 @@ async function pullStateFromGas(showNotification = false, silentBackground = fal
     // announcements without rebuilding unrelated tables or resetting focus/scroll.
     const cloudSignature = JSON.stringify([
       res.records, res.accounts, res.workgroups, res.hiddenReportsByMonth,
-      res.lineRecipients, res.reportSchedules
+      res.lineRecipients, res.reportSchedules, res.reviewerLineTargets
     ]);
     const dataChanged = cloudSignature !== lastAppliedCloudSignature;
     const recentlyModifiedLocally = (Date.now() - lastLocalConfigSavedAt) < 10000;
@@ -2285,6 +2410,9 @@ async function pullStateFromGas(showNotification = false, silentBackground = fal
       }
 
       // Cloud is authoritative, INCLUDING empty lists (deletions must not reappear).
+      if (res.reviewerLineTargets && typeof res.reviewerLineTargets === 'object') {
+        reviewerLineTargets = {G1:[],G2:[],G3:[],G4:[],...res.reviewerLineTargets};
+      }
       if (Array.isArray(res.lineRecipients)) {
         lineRecipients = res.lineRecipients.map(item => ({...item}));
         localStorage.setItem(LINE_REC_KEY, JSON.stringify(lineRecipients));
@@ -2497,6 +2625,7 @@ async function handleLogin(e) {
     currentUser={username:matchedKey,...acc};
   }
   document.getElementById('loginErr').style.display = 'none';
+  notificationReviewerGroup = isReviewer() ? currentUser.groupId : 'G1';
   if(isReviewer()) selectedApprovalGroup=currentUser.groupId;
   else selectedApprovalGroup='ALL';
   outstandingFilters = {district:(!isAdmin()&&!isReviewer())?currentUser.distId:'ALL',
@@ -2532,7 +2661,7 @@ function applyRolePermissions() {
 
   const adminElements = [
     'btnTopTopics', 'btnTopPasswords', 'btnTopExcel', 'btnTopReset',
-    'navTopics', 'navPasswords', 'navExcel', 'navDataLabel', 'navLine', 'navSchedule',
+    'navTopics', 'navPasswords', 'navExcel', 'navDataLabel', 'navLine', 'navSchedule', 'navCustomNotify', 'navGroupNotify',
     'gasSettingsCard', 'adminBulkActions', 'wgAdminControls', 'btnOverviewManageTopics'
   ];
   adminElements.forEach(id => {
@@ -2543,6 +2672,8 @@ function applyRolePermissions() {
     const el=document.querySelector(`.nav-item[data-page="${groupId}"]`);
     if(el) el.classList.toggle('admin-only-hidden',isReviewer() && currentUser.groupId!==groupId);
   });
+  const reviewerAlertNav=document.getElementById('navReviewerNotify');
+  if(reviewerAlertNav)reviewerAlertNav.classList.toggle('admin-only-hidden',!(admin||isReviewer()));
   const bulkPanel=document.getElementById('reviewerBulkScorePanel');
   if(bulkPanel)bulkPanel.classList.toggle('admin-only-hidden',!(admin||isReviewer()));
   const bulk=document.getElementById('adminBulkActions');
@@ -2701,7 +2832,7 @@ function selectMonth(m) {
 
 function switchPage(pageId) {
   if (isReviewer() && ['G1','G2','G3','G4'].includes(pageId) && pageId!==currentUser.groupId) {showToast('⛔ บัญชีนี้เข้าถึงได้เฉพาะกลุ่มงานตนเอง');return;}
-  if (['excel', 'line', 'topics', 'passwords', 'schedule'].includes(pageId) && !isAdmin()) {
+  if (['excel', 'line', 'topics', 'passwords', 'schedule', 'custom-notify', 'group-notify'].includes(pageId) && !isAdmin()) {
     showToast('⛔ เมนูนี้สำหรับแอดมินระดับจังหวัดเท่านั้น');
     return;
   }
@@ -2718,6 +2849,7 @@ function switchPage(pageId) {
   }
   renderAll();
   if (pageId === 'schedule') {initScheduleControls();renderSchedulePage();}
+  if (pageId === 'reviewer-notify' || pageId === 'custom-notify' || pageId === 'group-notify') renderNotificationCenterPage_();
 }
 
 function getVisibleDistricts() {
@@ -2731,6 +2863,7 @@ function renderAll() {
   renderDistrictReturnNotices();
   updateSidebarGroupCounts();
   updatePendingBadge();
+  updateReviewerNotifyBadge_();
   updateOutstandingBadge();
   renderOutstandingPage();
   renderOverview();
@@ -2742,6 +2875,7 @@ function renderAll() {
     renderPasswordManagerPage();
   }
   if (['G1', 'G2', 'G3', 'G4'].includes(currentPage)) renderWorkgroupPage(currentPage);
+  if (['reviewer-notify','custom-notify','group-notify'].includes(currentPage) && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) renderNotificationCenterPage_();
   // Do not redraw edited schedule input fields on each background update.
   if (currentPage === 'schedule' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) renderSchedulePage();
 }
@@ -4769,6 +4903,230 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+/* ===== V20.14: reviewer reminders / custom notice / group LINE notice ===== */
+function notificationMonth_(){return document.getElementById('reviewerNotifyMonth')?.value || currentMonth;}
+function reviewerPendingRows_(month, groupId){
+  if(!currentUser || !canReviewGroup(groupId))return [];
+  const reports=getAllReportsFlat(month,false).filter(r=>r.groupId===groupId);
+  const rows=[];
+  DISTRICTS.forEach(d=>{
+    reports.forEach(r=>{
+      const rec=db[month]?.[d.id]?.[r.id];
+      if(rec?.status==='รอตรวจสอบ') rows.push({district:d,report:r});
+    });
+  });
+  return rows;
+}
+function buildReviewerNoticeText_(groupId, month){
+  const group=WORKGROUPS.find(g=>g.id===groupId);
+  if(!group || !canReviewGroup(groupId))return '';
+  const rows=reviewerPendingRows_(month,groupId);
+  const intro=`🔔 [CDD Uthai Report] แจ้งนักวิชาการตรวจอนุมัติและให้คะแนน
+ประจำเดือน${month}
+กลุ่มงาน: ${outstandingCleanLabel_(group.name)}
+รายการรอตรวจสอบ: ${rows.length} งาน`;
+  if(!rows.length) return intro+'\n\n✅ ขณะนี้ไม่มีรายการรออนุมัติในกลุ่มงานนี้';
+  const chunks=[];
+  DISTRICTS.forEach(d=>{
+    const sub=rows.filter(x=>x.district.id===d.id);
+    if(!sub.length)return;
+    chunks.push(`📍 ${outstandingCleanLabel_(d.name)} (${sub.length} งาน)`);
+    sub.forEach(x=>chunks.push(`- ${x.report.name} — รอตรวจสอบ / รอให้คะแนน`));
+    chunks.push('');
+  });
+  const tail='หมายเหตุ: ขอให้นักวิชาการผู้รับผิดชอบตรวจรายงานและดำเนินการอนุมัติ/ให้คะแนนในระบบ CDD Uthai Report';
+  let result=intro+'\n\n'+chunks.join('\n')+'\n'+tail;
+  // LINE Messaging API text max 5,000 characters; leave room for safe formatting.
+  if(result.length>4500) result=result.slice(0,4260)+'\n…(รายการยาวเกินข้อความเดียว โปรดเปิดดูรายละเอียดครบในหน้าเว็บ)\n'+tail;
+  return result;
+}
+function updateReviewerNotifyBadge_(){
+  const badge=document.getElementById('badgeReviewerNotify');
+  if(!badge || !currentUser)return;
+  if(!isAdmin()&&!isReviewer()){badge.textContent='';return;}
+  let total=0;
+  const month=currentMonth;
+  WORKGROUPS.forEach(g=>{if(canReviewGroup(g.id))total+=reviewerPendingRows_(month,g.id).length;});
+  badge.textContent=String(total);
+}
+function renderNotificationCenterPage_(){
+  if(currentPage==='reviewer-notify') renderReviewerNotifyCenter();
+  if(currentPage==='custom-notify' && isAdmin())renderCustomNotifyRecipients();
+  if(currentPage==='group-notify' && isAdmin())renderGroupNotifyRecipients();
+}
+function onReviewerNotifyGroupChange(){
+  const sel=document.getElementById('reviewerNotifyGroup');
+  if(sel)notificationReviewerGroup=sel.value;
+  renderReviewerNotifyCenter();
+}
+function renderReviewerNotifyCenter(){
+  if(!currentUser || (!isAdmin()&&!isReviewer()))return;
+  const mEl=document.getElementById('reviewerNotifyMonth');
+  if(!mEl)return;
+  const month=mEl.value||currentMonth;
+  if(!mEl.options.length)mEl.innerHTML=MONTHS.map(x=>`<option value="${escCDD(x)}">${escCDD(x)}</option>`).join('');
+  mEl.value=MONTHS.includes(month)?month:currentMonth;
+  const monthValue=notificationMonth_();
+  const groupSel=document.getElementById('reviewerNotifyGroup');
+  const groups=WORKGROUPS.filter(g=>canReviewGroup(g.id));
+  if(!groups.some(g=>g.id===notificationReviewerGroup))notificationReviewerGroup=groups[0]?.id||'G1';
+  groupSel.innerHTML=groups.map(g=>`<option value="${g.id}">${escCDD(outstandingCleanLabel_(g.name))}</option>`).join('');
+  groupSel.value=notificationReviewerGroup;
+  groupSel.disabled=isReviewer();
+  const rows=reviewerPendingRows_(monthValue,notificationReviewerGroup);
+  const districtCounts=DISTRICTS.map(d=>({d,n:rows.filter(x=>x.district.id===d.id).length}));
+  document.getElementById('reviewerNotifyKpis').innerHTML=`<div class="kpi"><div class="kpi-ic">⏳</div><div class="kpi-val">${rows.length}</div><div class="kpi-lbl">งานรออนุมัติ</div></div><div class="kpi"><div class="kpi-ic">📍</div><div class="kpi-val">${districtCounts.filter(x=>x.n>0).length}</div><div class="kpi-lbl">อำเภอที่มีงานรอตรวจ</div></div>`;
+  document.getElementById('reviewerNotifyDistrictTable').innerHTML=`<table><thead><tr><th>อำเภอ</th><th class="center">งานรอตรวจ</th><th>รายการที่ยังต้องอนุมัติ/ให้คะแนน</th></tr></thead><tbody>`+districtCounts.map(({d,n})=>{
+    const tasks=rows.filter(x=>x.district.id===d.id);
+    return `<tr><td><b>${escCDD(outstandingCleanLabel_(d.name))}</b></td><td class="center">${n}</td><td>${tasks.length?tasks.map(t=>`<div style="margin:3px 0">• ${escCDD(t.report.name)}</div>`).join(''):'<span style="color:var(--muted)">— ไม่มีงานรอตรวจ —</span>'}</td></tr>`;
+  }).join('')+'</tbody></table>';
+  document.getElementById('reviewerNotifyDraft').value=buildReviewerNoticeText_(notificationReviewerGroup,monthValue);
+  const admin=document.getElementById('reviewerNotifyAdminPanel');
+  if(admin)admin.style.display=isAdmin()?'block':'none';
+  if(!isAdmin())return;
+  const assigned=new Set(reviewerLineTargets[notificationReviewerGroup]||[]);
+  const recHtml=lineRecipients.map(r=>{
+    const ok=/^[UC][0-9a-fA-F]{32}$/.test(String(r.lineId||''));
+    if(!ok)return '';
+    return `<label class="notify-recipient-item"><input type="checkbox" data-recipient-id="${escCDD(String(r.id))}" ${assigned.has(String(r.id))?'checked':''}><span><b>${escCDD(r.name)}</b><br><small>${r.lineId.startsWith('C')?'👥 กลุ่ม LINE':'👤 บุคคล'} • ${escCDD(outstandingCleanLabel_(getDistrictLabel(r.distId)))}</small></span></label>`;
+  }).filter(Boolean).join('');
+  document.getElementById('reviewerNotifyRecipientPicker').innerHTML=recHtml||'<div class="notify-recipient-empty">ยังไม่มีไอดี U... หรือ C... ที่ใช้ได้ โปรดเพิ่มผู้รับในเมนูแจ้งเตือน LINE ก่อน</div>';
+}
+async function copyNotificationDraft(id){
+  const val=document.getElementById(id)?.value||'';
+  if(!val.trim()){showToast('กรุณาเขียนข้อความก่อน');return;}
+  try{await navigator.clipboard.writeText(val);showToast('📋 คัดลอกข้อความแล้ว');}
+  catch(e){const el=document.getElementById(id);el.focus();el.select();document.execCommand('copy');showToast('📋 คัดลอกข้อความแล้ว');}
+}
+async function saveReviewerNotificationTargets(){
+  if(!isAdmin()||notificationBusy)return;
+  const ids=Array.from(document.querySelectorAll('#reviewerNotifyRecipientPicker input[type="checkbox"]:checked')).map(x=>x.dataset.recipientId);
+  const groupId=notificationReviewerGroup;
+  notificationBusy=true;setNotificationSending_(true);
+  try{
+    const res=await sendToGoogleSheetDB({action:'saveReviewerLineTargets',groupId,recipientIds:ids,adminAuth:adminApiCredentials()});
+    if(!res?.ok)throw new Error(res?.error||'บันทึกผู้รับไม่สำเร็จ');
+    reviewerLineTargets=res.reviewerLineTargets||reviewerLineTargets;
+    lastAppliedCloudSignature='';
+    showToast('✅ บันทึกผู้รับ LINE ของ '+groupId+' แล้ว');
+    document.getElementById('reviewerNotifySendStatus').textContent=`บันทึกผู้รับแล้ว ${ids.length} รายการ`;
+  }catch(err){showToast('❌ '+String(err.message||err));}
+  finally{notificationBusy=false;setNotificationSending_(false);}
+}
+function notificationRecipientHtml_(rec,checked,onchange){
+  return `<label class="notify-recipient-item"><input type="checkbox" data-recipient-id="${escCDD(String(rec.id))}" ${checked?'checked':''}><span><b>${escCDD(rec.name)}</b><br><small>${rec.lineId.startsWith('C')?'👥 กลุ่ม LINE':'👤 บุคคล'} • ${escCDD(outstandingCleanLabel_(getDistrictLabel(rec.distId)))}</small></span></label>`;
+}
+function toggleNotificationRecipient_(mode,id,checked){
+  const target=mode==='group'?notificationSelectedGroups:notificationSelectedCustom;
+  if(checked)target.add(String(id));else target.delete(String(id));
+  if(mode==='group')updateGroupNotifyPreview();else updateCustomNotifyPreview();
+}
+function clearNotificationSelection(mode){
+  (mode==='group'?notificationSelectedGroups:notificationSelectedCustom).clear();
+  if(mode==='group')renderGroupNotifyRecipients();else renderCustomNotifyRecipients();
+}
+function renderCustomNotifyRecipients(){
+  if(!isAdmin())return;
+  const list=document.getElementById('customNotifyRecipientPicker');if(!list)return;
+  const kind=document.getElementById('customNotifyTargetType')?.value||'ALL';
+  const valid=lineRecipients.filter(r=>/^[UC][0-9a-fA-F]{32}$/.test(String(r.lineId||'')) && (kind==='ALL'||r.lineId.startsWith(kind)));
+  list.innerHTML=valid.map(r=>notificationRecipientHtml_(r,notificationSelectedCustom.has(String(r.id)),'')).join('')||'<div class="notify-recipient-empty">ยังไม่มีผู้รับประเภทนี้ โปรดเพิ่มและผูก LINE ID ที่เมนูแจ้งเตือน LINE</div>';
+  // Set checkbox callbacks using DOM instead of interpolating unchecked record IDs in JavaScript source.
+  list.querySelectorAll('input').forEach(inp=>{inp.onchange=()=>toggleNotificationRecipient_('custom',inp.dataset.recipientId,inp.checked);inp.removeAttribute('onchange');});
+  updateCustomNotifyPreview();
+}
+function renderGroupNotifyRecipients(){
+  if(!isAdmin())return;
+  const list=document.getElementById('groupNotifyRecipientPicker');if(!list)return;
+  const valid=lineRecipients.filter(r=>/^C[0-9a-fA-F]{32}$/.test(String(r.lineId||'')));
+  list.innerHTML=valid.map(r=>notificationRecipientHtml_(r,notificationSelectedGroups.has(String(r.id)),'')).join('')||'<div class="notify-recipient-empty">ยังไม่มีกลุ่ม LINE ที่บันทึกไว้ (ต้องใช้ Group ID ขึ้นต้น C...) กรุณาเพิ่มในเมนูแจ้งเตือน LINE ก่อน</div>';
+  list.querySelectorAll('input').forEach(inp=>{inp.onchange=()=>toggleNotificationRecipient_('group',inp.dataset.recipientId,inp.checked);});
+  const template=document.getElementById('groupNotifyTemplateGroup');
+  if(template){const old=template.value;template.innerHTML='<option value="">— พิมพ์ข้อความเอง —</option>'+WORKGROUPS.map(g=>`<option value="${g.id}">${escCDD(outstandingCleanLabel_(g.name))}</option>`).join('');template.value=old||'';}
+  updateGroupNotifyPreview();
+}
+function useReviewerPendingTemplateForGroups(){
+  if(!isAdmin())return;
+  const group=document.getElementById('groupNotifyTemplateGroup')?.value;
+  if(!group){showToast('เลือกกลุ่มงานต้นทางก่อน');return;}
+  document.getElementById('groupNotifyMessage').value=buildReviewerNoticeText_(group,currentMonth);
+  updateGroupNotifyPreview();
+}
+function notificationSelectedLabels_(selected){
+  return lineRecipients.filter(r=>selected.has(String(r.id))).map(r=>r.name);
+}
+function updateCustomNotifyPreview(){
+  const el=document.getElementById('customNotifyPreview');if(!el)return;
+  const message=document.getElementById('customNotifyMessage')?.value||'';
+  const names=notificationSelectedLabels_(notificationSelectedCustom);
+  el.textContent=`ข้อความ ${message.length}/4,500 ตัวอักษร • ผู้รับ ${names.length} รายการ${names.length?' : '+names.join(', '):' (ยังไม่เลือกผู้รับ)'}`;
+}
+function updateGroupNotifyPreview(){
+  const el=document.getElementById('groupNotifyPreview');if(!el)return;
+  const message=document.getElementById('groupNotifyMessage')?.value||'';
+  const names=notificationSelectedLabels_(notificationSelectedGroups);
+  el.textContent=`ข้อความ ${message.length}/4,500 ตัวอักษร • กลุ่ม LINE ${names.length} กลุ่ม${names.length?' : '+names.join(', '):' (ยังไม่เลือกกลุ่ม)'}`;
+}
+function setNotificationSending_(busy){
+  ['reviewerNotifySaveBtn','reviewerNotifySendBtn','customNotifySendBtn','groupNotifySendBtn'].forEach(id=>{
+    const btn=document.getElementById(id);if(btn)btn.disabled=busy;
+  });
+}
+async function dispatchTargetedNotification_(category,message,recipientIds,groupId='',statusId=''){
+  if(!isAdmin()||notificationBusy)return;
+  const ids=Array.from(new Set(recipientIds.map(String))).filter(Boolean);
+  if(!message.trim()){showToast('กรุณาระบุข้อความแจ้งเตือน');return;}
+  if(!ids.length){showToast('กรุณาเลือกผู้รับ LINE ก่อน');return;}
+  if(ids.length>15){showToast('เลือกผู้รับได้ไม่เกิน 15 รายการต่อครั้ง');return;}
+  if(message.length>4500){showToast('ข้อความต้องไม่เกิน 4,500 ตัวอักษร');return;}
+  const names=notificationSelectedLabels_(new Set(ids));
+  if(!window.confirm(`ยืนยันส่งแจ้งเตือนจริงทาง LINE ไปยัง ${ids.length} รายการ?\n${names.join(', ')}\n\nข้อความ:\n${message.slice(0,320)}${message.length>320?'…':''}`))return;
+  const targetStatus=document.getElementById(statusId);
+  notificationBusy=true;setNotificationSending_(true);
+  if(targetStatus)targetStatus.textContent='⏳ กำลังส่งและรอ LINE API ยืนยันผล...';
+  try{
+    const res=await sendToGoogleSheetDB({action:'sendTargetedNotification',category,groupId,message,recipientIds:ids,adminAuth:adminApiCredentials()});
+    if(!res?.ok){
+      const detail=(res?.sentCount?`ส่งได้ ${res.sentCount}/${res.totalTargets} ปลายทาง • `:'')+(res?.error||'ไม่สามารถยืนยันการส่ง LINE ได้');
+      if(targetStatus)targetStatus.textContent='❌ '+detail;
+      showToast('❌ '+detail);return;
+    }
+    if(targetStatus)targetStatus.textContent=`✅ LINE API ยืนยันส่ง ${res.sentCount}/${res.totalTargets} ปลายทางแล้ว`;
+    showToast(`✅ ส่ง LINE สำเร็จ ${res.sentCount} ปลายทาง`);
+  }catch(err){const msg='❌ '+String(err.message||err);if(targetStatus)targetStatus.textContent=msg;showToast(msg);}
+  finally{notificationBusy=false;setNotificationSending_(false);}
+}
+function sendReviewerPendingNotification(){
+  if(!isAdmin())return;
+  const month=notificationMonth_(),groupId=notificationReviewerGroup;
+  const rows=reviewerPendingRows_(month,groupId);
+  if(!rows.length){showToast('ยังไม่มีงานรอตรวจในกลุ่มงานและเดือนนี้');return;}
+  const ids=reviewerLineTargets[groupId]||[];
+  if(!ids.length){showToast('กรุณาเลือกและบันทึกผู้รับ LINE สำหรับกลุ่มงานก่อน');return;}
+  const message=buildReviewerNoticeText_(groupId,month);
+  dispatchTargetedNotification_('reviewer',message,ids,groupId,'reviewerNotifySendStatus');
+}
+function sendCustomNotification(){
+  dispatchTargetedNotification_('custom',document.getElementById('customNotifyMessage')?.value||'',Array.from(notificationSelectedCustom),'','customNotifyStatus');
+}
+function sendGroupNotification(){
+  dispatchTargetedNotification_('group',document.getElementById('groupNotifyMessage')?.value||'',Array.from(notificationSelectedGroups),'','groupNotifyStatus');
+}
+
+async function loadNotificationHistory_(){
+  if(!isAdmin())return;
+  const box=document.getElementById('notificationHistoryWrap');
+  if(!box)return;
+  box.textContent='⏳ กำลังโหลดประวัติ...';
+  try{
+    const res=await sendToGoogleSheetDB({action:'getNotificationHistory',adminAuth:adminApiCredentials()});
+    if(!res?.ok)throw new Error(res?.error||'อ่านประวัติไม่สำเร็จ');
+    const rows=Array.isArray(res.history)?res.history:[];
+    box.innerHTML='<table><thead><tr><th>เวลา</th><th>ประเภท</th><th>ผู้รับ</th><th>สถานะ LINE</th></tr></thead><tbody>'+
+      (rows.map(r=>`<tr><td>${escCDD(r.at)}</td><td>${escCDD(r.category)}</td><td>${escCDD(r.recipient)}</td><td>${escCDD(r.status)}</td></tr>`).join('') || '<tr><td colspan="4">ยังไม่มีประวัติส่ง</td></tr>')+'</tbody></table>';
+  }catch(err){box.textContent='❌ '+String(err.message||err);}
+}
 </script>
 </body>
 </html>
